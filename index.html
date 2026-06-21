@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>茶の間 ひより｜1画面チャット完結UI（超大型ボタン版）</title>
+  <style>
+    :root {
+      --cream: #f7f0df;
+      --paper: #fffaf0;
+      --paper2: #f2ead5;
+      --green: #24491f;
+      --green2: #4f7441;
+      --green-btn: #4a673c; /* 画像に合わせた少し明るめの渋緑 */
+      --gold: #b89547;      /* 画像に合わせたゴールド */
+      --brown: #33271a;
+      --muted: #5c5447;
+      --line: #d7c9aa;
+      --radius: 24px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100vh;
+      background: #161616;
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+      color: var(--brown);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    button { cursor: pointer; font-family: inherit; }
+
+    /* 中央に配置するメインのチャット画面 */
+    .app-container {
+      width: 100%;
+      max-width: 800px;
+      height: 100vh;
+      max-height: 100vh;
+      background: var(--paper);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 0 60px rgba(0,0,0,0.5);
+    }
+
+    /* ヘッダー部分 */
+    .chat-header {
+      background: var(--paper2);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      border-bottom: 2px solid var(--line);
+      flex-shrink: 0;
+      z-index: 10;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    }
+
+    .face {
+      border-radius: 50%;
+      background-color: #fff;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 72px;
+      height: 72px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      border: 2px solid var(--gold);
+    }
+
+    .avatar-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      animation: gentle-bounce 5s infinite cubic-bezier(0.25, 0.1, 0.25, 1);
+      transform-origin: center bottom;
+    }
+
+    @keyframes gentle-bounce {
+      0%, 15%, 100% { transform: translateY(0) scaleY(1); }
+      4% { transform: translateY(4px) scaleY(0.95); }
+      8% { transform: translateY(1px) scaleY(0.98); }
+      11% { transform: translateY(3px) scaleY(0.96); }
+    }
+
+    .chat-header-text h1 { margin: 0; font-size: 22px; color: var(--green); letter-spacing: 0.05em; font-weight: 800; }
+    .chat-header-text p { margin: 4px 0 0; font-size: 14px; color: var(--muted); font-weight: bold; }
+
+    /* チャットログエリア */
+    .chat-log {
+      flex: 1;
+      padding: 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      background: linear-gradient(135deg, #fdfbf7, #f2ebd9);
+    }
+
+    /* メッセージの共通スタイル */
+    .msg-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 85%;
+      animation: fadeIn 0.4s ease forwards;
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    
+    /* 選択肢ボタンを表示する時は幅を100%使って画面いっぱいに広げる */
+    .msg-wrapper.options-wrapper {
+      max-width: 100%;
+      width: 100%;
+    }
+
+    @keyframes fadeIn { to { opacity: 1; transform: translateY(0); } }
+
+    .msg-wrapper.bot { align-self: flex-start; }
+    .msg-wrapper.user { align-self: flex-end; align-items: flex-end; }
+
+    .msg {
+      padding: 16px 20px;
+      border-radius: 20px;
+      font-size: 18px;
+      line-height: 1.6;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+    }
+    .msg.bot-text { background: #fffdf7; border: 2px solid var(--line); color: var(--brown); border-bottom-left-radius: 6px; }
+    .msg.user-text { background: var(--green); color: white; border-bottom-right-radius: 6px; }
+
+    /* ★ 選択肢・アクションボタンをまとめるコンテナ（絶対に2列になる設定） */
+    .options-container {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr); /* 常に2列で均等な幅にする */
+      gap: 16px; /* ボタン同士の隙間を少し広げる */
+      margin-top: 8px;
+      width: 100%;
+      max-width: 100%; /* ★制限を解除して画面いっぱいに */
+    }
+
+    /* 画像に合わせた大きめの選択肢ボタン */
+    .option-btn {
+      background: #ffffff;
+      border: 4px solid var(--green-btn); /* ★枠線を太く */
+      color: var(--brown); /* ★文字色は画像に合わせて濃い茶色に */
+      border-radius: 999px;
+      padding: 20px 12px; /* ★高さを出してより大きく */
+      font-size: clamp(18px, 4.5vw, 24px); /* ★文字サイズをアップ */
+      font-weight: 900;
+      transition: .2s;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08); /* 影も少し強く */
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      width: 100%; /* グリッドの枠いっぱいに広げる */
+      white-space: nowrap; /* 文字が折り返してズレるのを防ぐ */
+    }
+    .option-btn:hover { background: var(--green-btn); color: white; transform: translateY(-3px); }
+    
+    .option-btn.gold { border-color: var(--gold); }
+    .option-btn.gold:hover { background: var(--gold); color: white; }
+
+    /* 注文・確認など、さらに目立たせる超重要ボタン */
+    .action-btn {
+      background: var(--green-btn);
+      border: 4px solid var(--green-btn);
+      color: white;
+      border-radius: 999px;
+      padding: 24px 12px;
+      font-size: clamp(20px, 5vw, 26px);
+      font-weight: 900;
+      transition: .2s;
+      box-shadow: 0 8px 20px rgba(60, 90, 49, 0.25);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      white-space: nowrap;
+    }
+    .action-btn:hover { transform: translateY(-3px); box-shadow: 0 12px 24px rgba(60, 90, 49, 0.35); filter: brightness(1.1); }
+    
+    .action-btn.gold-bg { background: var(--gold); border-color: var(--gold); box-shadow: 0 8px 20px rgba(179, 139, 54, 0.3); }
+    .action-btn.gold-bg:hover { box-shadow: 0 12px 28px rgba(179, 139, 54, 0.4); }
+
+    /* ボタン内の絵文字アイコンのサイズ調整 */
+    .btn-icon {
+      font-size: 1.5em; /* ★アイコンをさらに大きく */
+      line-height: 1;
+    }
+
+    /* チャット内に表示する商品カード */
+    .chat-card {
+      background: #fffdf7;
+      border: 2px solid var(--line);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+      width: 100%;
+      max-width: 100%; /* カードも画面いっぱいに */
+      text-align: center;
+      margin-top: 8px;
+    }
+    .visual {
+      position: relative; border-radius: 16px; overflow: hidden; display: grid; place-items: center;
+      background: radial-gradient(circle at 22% 20%, rgba(255,255,255,.86), transparent 30%), linear-gradient(145deg, #e5edd3, #cdb98b);
+      height: 200px; margin-bottom: 20px;
+    }
+    .houji { background: linear-gradient(145deg, #ead7b9, #a36f43); }
+    .yuzu { background: linear-gradient(145deg, #f2e99f, #afcc83); }
+    .matcha { background: linear-gradient(145deg, #cfd9b7, #516f3b); }
+    
+    .item-art { width: 140px; height: 140px; position: relative; z-index: 1; }
+    .cup {
+      position: absolute; left: 5%; bottom: 14%; width: 68%; height: 38%;
+      border-radius: 0 0 42px 42px; background: #fffdf4;
+      border: 5px solid rgba(75, 59, 41, .12); box-shadow: 0 14px 22px rgba(43, 30, 16, .16);
+    }
+    .cup::before { content: ""; position: absolute; left: 16%; right: 16%; top: 16%; height: 30%; border-radius: 50%; background: #bac56e; }
+    .houji .cup::before { background: #b47b4a; }
+    .yuzu .cup { width: 54%; height: 62%; left: 18%; border-radius: 13px 13px 34px 34px; background: rgba(255,255,255,.38); border-color: rgba(255,255,255,.6); }
+    .yuzu .cup::before { top: 38%; height: 32%; background: rgba(199, 215, 75, .75); }
+    .matcha .cup { left: 1%; width: 84%; height: 33%; bottom: 20%; border-radius: 8px; background: linear-gradient(#4d6d31, #263c20); }
+    .matcha .cup::before { left: 14%; right: 14%; top: 27%; height: 18%; background: rgba(210, 230, 145, .55); border-radius: 9px; }
+
+    .card-title { font-size: 28px; color: var(--green); margin: 0 0 12px; font-weight: 800; }
+    .card-copy { font-size: 18px; color: var(--muted); margin: 0 0 20px; font-weight: bold; line-height: 1.6; }
+    .card-price { font-size: 36px; color: var(--green); font-weight: 900; margin: 0; }
+
+    /* 決済方法用のカード型ボタン */
+    .payment-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 8px;
+      width: 100%;
+    }
+    .payment-btn {
+      background: white; border: 4px solid var(--line); border-radius: 20px; padding: 24px 12px;
+      text-align: center; cursor: pointer; transition: .2s; font-family: inherit; color: var(--brown);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      width: 100%;
+    }
+    .payment-btn:hover { border-color: var(--green-btn); background: #f4f9f1; transform: translateY(-3px); box-shadow: 0 8px 16px rgba(0,0,0,0.06); }
+    .payment-icon { font-size: clamp(40px, 10vw, 56px); margin-bottom: 12px; }
+    .payment-name { font-size: clamp(16px, 4vw, 22px); font-weight: 900; white-space: nowrap; }
+
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header class="chat-header">
+      <div class="face" aria-hidden="true">
+        <img src="お茶コンシェルジュ.jpeg" alt="担当：ゆず" class="avatar-img" onerror="this.src='https://placehold.co/100x100/4a673c/FFF?text=Yuzu'">
+      </div>
+      <div class="chat-header-text">
+        <h1>茶の間コンシェルジュ</h1>
+        <p>担当：ゆず</p>
+      </div>
+    </header>
+
+    <div class="chat-log" id="chatLog">
+      <!-- チャットがここに追加されていきます -->
+    </div>
+  </div>
+
+  <script>
+    const products = {
+      "すっきり": { name: "柚子冷茶 涼音", price: 700, cls: "yuzu", copy: "柚子の香りで気分をリフレッシュ。食後や暑い日の一杯にぴったりです。" },
+      "香ばしい": { name: "ほうじ茶ラテ 夕凪", price: 720, cls: "houji", copy: "焙煎の香ばしさとまろやかさ。午後の休憩や甘いものと相性が良い一杯です。" },
+      "甘み": { name: "初摘み煎茶 朝露", price: 680, cls: "", copy: "若葉の香りと自然な甘み。軽く整えたい時の一杯です。" },
+      "おすすめ": { name: "濃抹茶テリーヌ 苔庭", price: 840, cls: "matcha", copy: "濃い抹茶の旨みと上品な苦み。満足感が高く、印象に残りやすい一品です。" }
+    };
+
+    let cart = [];
+    const chatLog = document.getElementById("chatLog");
+
+    function scrollToBottom() {
+      setTimeout(() => {
+        chatLog.scrollTop = chatLog.scrollHeight;
+      }, 50);
+    }
+
+    function addMsg(text, sender = "bot") {
+      const wrapper = document.createElement("div");
+      wrapper.className = `msg-wrapper ${sender}`;
+      wrapper.innerHTML = `<div class="msg ${sender}-text">${text}</div>`;
+      chatLog.appendChild(wrapper);
+      scrollToBottom();
+    }
+
+    // ★ 選択肢の時は options-wrapper クラスをつけて画面幅を100%使う
+    function addOptions(optionsHTML) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "msg-wrapper bot options-wrapper";
+      wrapper.innerHTML = `<div class="options-container">${optionsHTML}</div>`;
+      chatLog.appendChild(wrapper);
+      scrollToBottom();
+      return wrapper;
+    }
+
+    const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+    function money(n) { return "¥" + n.toLocaleString("ja-JP"); }
+
+    async function handleAction(containerElement, userText, nextFunction) {
+      containerElement.remove();
+      addMsg(userText, "user");
+      await delay(600);
+      nextFunction();
+    }
+
+    // ====== チャットフロー ======
+
+    // 1. 初期挨拶と気分選択
+    async function step1_Greeting(isRepeat = false) {
+      if (!isRepeat) {
+        addMsg("いらっしゃいませ！担当の「ゆず」です。<br>本日はどんなお茶気分ですか？", "bot");
+      } else {
+        addMsg("他にご注文はございますか？", "bot");
+      }
+      
+      await delay(400);
+      const optionsContainer = addOptions(`
+        <button class="option-btn" onclick="selectMood(this, 'すっきり')"><span class="btn-icon">🌿</span> すっきり</button>
+        <button class="option-btn" onclick="selectMood(this, '香ばしい')"><span class="btn-icon">🍵</span> 香ばしい</button>
+        <button class="option-btn" onclick="selectMood(this, '甘み')"><span class="btn-icon">💧</span> 甘み</button>
+        <button class="option-btn gold" onclick="selectMood(this, 'おすすめ')"><span class="btn-icon">⭐</span> おすすめ</button>
+      `);
+
+      window.selectMood = (btn, mood) => {
+        handleAction(optionsContainer, `${mood}気分かな`, () => step2_Recommend(mood));
+      };
+    }
+
+    // 2. 商品提案
+    async function step2_Recommend(mood) {
+      const item = products[mood];
+      addMsg(`${mood}気分ですね！<br>それなら、こちらの『${item.name}』がおすすめですよ。いかがですか？`, "bot");
+      
+      await delay(500);
+
+      const cardHTML = `
+        <div class="chat-card">
+          <div class="visual ${item.cls}"><div class="item-art"><div class="cup"></div></div></div>
+          <h3 class="card-title">${item.name}</h3>
+          <p class="card-copy">${item.copy}</p>
+          <p class="card-price">${money(item.price)}</p>
+        </div>
+      `;
+      
+      const wrapper = document.createElement("div");
+      wrapper.className = "msg-wrapper bot options-wrapper"; // カードも画面いっぱいに広げる
+      wrapper.innerHTML = cardHTML;
+      chatLog.appendChild(wrapper);
+      
+      await delay(400);
+
+      const optionsContainer = addOptions(`
+        <button class="option-btn" onclick="decideItem(this, '${mood}', false)">選び直す</button>
+        <button class="action-btn" onclick="decideItem(this, '${mood}', true)"><span class="btn-icon">🧺</span> これにする</button>
+      `);
+
+      window.decideItem = (btn, selectedMood, isConfirm) => {
+        if(isConfirm) {
+          handleAction(optionsContainer, "これにします！", () => step3_AddToCart(selectedMood));
+        } else {
+          handleAction(optionsContainer, "他も見てみるよ", () => step1_Greeting(true));
+        }
+      };
+    }
+
+    // 3. カート追加＆次の行動
+    async function step3_AddToCart(mood) {
+      const item = products[mood];
+      cart.push(item);
+      const total = cart.reduce((sum, p) => sum + p.price, 0);
+      
+      addMsg(`ありがとうございます！カートに追加しました。<br>現在の合計は ${cart.length}点（${money(total)}）です。確認画面へ進みますか？`, "bot");
+      
+      await delay(500);
+
+      const optionsContainer = addOptions(`
+        <button class="option-btn" onclick="nextAction(this, false)">他の商品も選ぶ</button>
+        <button class="action-btn gold-bg" onclick="nextAction(this, true)"><span class="btn-icon">📋</span> 注文を確認する</button>
+      `);
+
+      window.nextAction = (btn, isCheckout) => {
+        if(isCheckout) {
+          handleAction(optionsContainer, "注文を確認するよ", () => step3_5_ConfirmOrder());
+        } else {
+          handleAction(optionsContainer, "他にも選びたいな", () => step1_Greeting(true));
+        }
+      };
+    }
+
+    // 3.5 最終確認
+    async function step3_5_ConfirmOrder() {
+      let cartListHTML = cart.map(item => `・${item.name} <span style="color:var(--muted)">(${money(item.price)})</span>`).join("<br>");
+      const total = cart.reduce((sum, p) => sum + p.price, 0);
+      
+      addMsg(`ご注文内容の最終確認ですね。<br><br>${cartListHTML}<br><br><b style="font-size:24px; color:var(--green)">合計: ${money(total)}</b><br><br>こちらで確定してよろしいですか？`, "bot");
+      
+      await delay(600);
+
+      const optionsContainer = addOptions(`
+        <button class="option-btn" onclick="confirmOrder(this, false)">選び直す</button>
+        <button class="action-btn gold-bg" onclick="confirmOrder(this, true)"><span class="btn-icon">✅</span> はい、確定します</button>
+      `);
+
+      window.confirmOrder = (btn, isOk) => {
+        if(isOk) {
+          handleAction(optionsContainer, "はい、これでお願いします！", () => step4_Checkout());
+        } else {
+          cart = [];
+          handleAction(optionsContainer, "ちょっと選び直します", () => step1_Greeting(false));
+        }
+      };
+    }
+
+    // 4. 決済方法選択
+    async function step4_Checkout() {
+      const total = cart.reduce((sum, p) => sum + p.price, 0);
+      addMsg(`注文確定ありがとうございます！<br>お支払いはどの方法になさいますか？`, "bot");
+      
+      await delay(500);
+
+      const optionsContainer = addOptions(`
+        <div class="payment-grid">
+          <button class="payment-btn" onclick="pay(this, 'クレジットカード')">
+            <div class="payment-icon">💳</div><div class="payment-name">クレジットカード</div>
+          </button>
+          <button class="payment-btn" onclick="pay(this, 'QRコード決済')">
+            <div class="payment-icon">📱</div><div class="payment-name">QRコード決済</div>
+          </button>
+          <button class="payment-btn" onclick="pay(this, '交通系IC')">
+            <div class="payment-icon">🚃</div><div class="payment-name">交通系IC</div>
+          </button>
+          <button class="payment-btn" onclick="pay(this, '現金')">
+            <div class="payment-icon">💴</div><div class="payment-name">レジで現金払い</div>
+          </button>
+        </div>
+      `);
+
+      window.pay = (btn, method) => {
+        handleAction(optionsContainer, `${method}で支払います`, () => step5_Complete(method));
+      };
+    }
+
+    // 5. 完了画面
+    async function step5_Complete(method) {
+      addMsg("決済完了です！ご注文ありがとうございます！<br>お席でお待ちくださいませ。準備ができ次第、スタッフがお持ちしますね。", "bot");
+      
+      await delay(800);
+      
+      const optionsContainer = addOptions(`
+        <button class="option-btn" style="grid-column: 1 / -1;" onclick="location.reload()">最初に戻る</button>
+      `);
+    }
+
+    // 起動
+    window.onload = () => step1_Greeting(false);
+
+  </script>
+</body>
+</html>
