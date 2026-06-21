@@ -387,21 +387,68 @@
       cart.push(item);
       const total = cart.reduce((sum, p) => sum + p.price, 0);
       
-      addMsg(`ありがとうございます！カートに追加しました。<br>現在の合計は ${cart.length}点（${money(total)}）です。確認画面へ進みますか？`, "bot");
+      let cartItemsText = cart.map(p => `・${p.name}`).join("<br>");
+      
+      addMsg(`ありがとうございます！『${item.name}』をカートに追加しました。<br><br><span style="color:var(--muted); font-size: 16px;">【現在のご注文】</span><br>${cartItemsText}<br><br>合計は ${cart.length}点（${money(total)}）です。続けてどのようにしますか？`, "bot");
       
       await delay(500);
 
       const optionsContainer = addOptions(`
-        <button class="option-btn" onclick="nextAction(this, false)">他の商品も選ぶ</button>
-        <button class="action-btn gold-bg" onclick="nextAction(this, true)"><span class="btn-icon">📋</span> 注文を確認する</button>
+        <button class="option-btn" onclick="nextAction(this, 'add_same', '${mood}')"><span class="btn-icon">➕</span> 同じものを追加</button>
+        <button class="option-btn" onclick="nextAction(this, 'add_other')">他の商品も選ぶ</button>
+        <button class="option-btn" style="grid-column: 1 / -1;" onclick="nextAction(this, 'edit')"><span class="btn-icon">🗑️</span> 選んだ商品を変更・削除する</button>
+        <button class="action-btn gold-bg" style="grid-column: 1 / -1;" onclick="nextAction(this, 'checkout')"><span class="btn-icon">📋</span> 注文を確認する</button>
       `);
 
-      window.nextAction = (btn, isCheckout) => {
-        if(isCheckout) {
+      window.nextAction = (btn, action, selectedMood) => {
+        if(action === 'checkout') {
           handleAction(optionsContainer, "注文を確認するよ", () => step3_5_ConfirmOrder());
+        } else if (action === 'add_same') {
+          handleAction(optionsContainer, "同じものをもう1つ！", () => step3_AddToCart(selectedMood));
+        } else if (action === 'edit') {
+          handleAction(optionsContainer, "商品を変更・削除したい", () => step_EditCart());
         } else {
           handleAction(optionsContainer, "他にも選びたいな", () => step1_Greeting(true));
         }
+      };
+    }
+
+    // ★新規追加：カートの中身を個別に変更・削除するステップ
+    async function step_EditCart() {
+      if (cart.length === 0) {
+        addMsg("カートは空になりました。最初からご案内しますね。", "bot");
+        await delay(600);
+        step1_Greeting(false);
+        return;
+      }
+
+      addMsg("現在カートに入っている商品はこちらです。削除したい商品を選んでくださいね。", "bot");
+      await delay(600);
+
+      // カートの中身を個別の削除ボタンとして生成する
+      let editOptions = cart.map((item, index) => {
+        return `<button class="option-btn" style="grid-column: 1 / -1; justify-content: space-between;" onclick="removeItem(this, ${index})">
+                  <span style="text-align: left;">${item.name} <span style="font-size: 16px; color: var(--muted);">(${money(item.price)})</span></span>
+                  <span class="btn-icon" style="color: #e55353;">❌</span>
+                </button>`;
+      }).join("");
+
+      editOptions += `<button class="action-btn" style="grid-column: 1 / -1;" onclick="finishEdit(this)"><span class="btn-icon">↩️</span> 変更を終わる</button>`;
+
+      const optionsContainer = addOptions(editOptions);
+
+      window.removeItem = (btn, index) => {
+        const removedItem = cart[index];
+        cart.splice(index, 1);
+        handleAction(optionsContainer, `『${removedItem.name}』を取り消して`, () => {
+           step_EditCart(); // 削除後、再度カート編集画面を描画する
+        });
+      };
+
+      window.finishEdit = (btn) => {
+        handleAction(optionsContainer, "変更は以上です", () => {
+           step3_5_ConfirmOrder(); // 変更が終わったら最終確認画面へ進む
+        });
       };
     }
 
@@ -415,16 +462,18 @@
       await delay(600);
 
       const optionsContainer = addOptions(`
-        <button class="option-btn" onclick="confirmOrder(this, false)">選び直す</button>
-        <button class="action-btn gold-bg" onclick="confirmOrder(this, true)"><span class="btn-icon">✅</span> はい、確定します</button>
+        <button class="option-btn" onclick="confirmOrder(this, 'add')">他も選ぶ</button>
+        <button class="option-btn" onclick="confirmOrder(this, 'edit')"><span class="btn-icon">🗑️</span> 変更・削除する</button>
+        <button class="action-btn gold-bg" style="grid-column: 1 / -1;" onclick="confirmOrder(this, 'confirm')"><span class="btn-icon">✅</span> はい、確定します</button>
       `);
 
-      window.confirmOrder = (btn, isOk) => {
-        if(isOk) {
+      window.confirmOrder = (btn, action) => {
+        if(action === 'confirm') {
           handleAction(optionsContainer, "はい、これでお願いします！", () => step4_Checkout());
-        } else {
-          cart = [];
-          handleAction(optionsContainer, "ちょっと選び直します", () => step1_Greeting(false));
+        } else if(action === 'add') {
+          handleAction(optionsContainer, "他にも選びたいな", () => step1_Greeting(true));
+        } else if(action === 'edit') {
+          handleAction(optionsContainer, "商品を変更・削除したい", () => step_EditCart());
         }
       };
     }
@@ -437,24 +486,26 @@
       await delay(500);
 
       const optionsContainer = addOptions(`
-        <div class="payment-grid">
+        <div class="payment-grid" style="grid-column: 1 / -1;">
           <button class="payment-btn" onclick="pay(this, 'クレジットカード')">
             <div class="payment-icon">💳</div><div class="payment-name">クレジットカード</div>
           </button>
           <button class="payment-btn" onclick="pay(this, 'QRコード決済')">
             <div class="payment-icon">📱</div><div class="payment-name">QRコード決済</div>
           </button>
-          <button class="payment-btn" onclick="pay(this, '交通系IC')">
-            <div class="payment-icon">🚃</div><div class="payment-name">交通系IC</div>
-          </button>
-          <button class="payment-btn" onclick="pay(this, '現金')">
+          <button class="payment-btn" style="grid-column: 1 / -1;" onclick="pay(this, '現金')">
             <div class="payment-icon">💴</div><div class="payment-name">レジで現金払い</div>
           </button>
         </div>
+        <button class="option-btn" style="grid-column: 1 / -1; margin-top: 8px;" onclick="pay(this, 'back')"><span class="btn-icon">↩️</span> 確認画面に戻る</button>
       `);
 
       window.pay = (btn, method) => {
-        handleAction(optionsContainer, `${method}で支払います`, () => step5_Complete(method));
+        if (method === 'back') {
+          handleAction(optionsContainer, "もう一度、注文内容を確認するよ", () => step3_5_ConfirmOrder());
+        } else {
+          handleAction(optionsContainer, `${method}で支払います`, () => step5_Complete(method));
+        }
       };
     }
 
